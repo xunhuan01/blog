@@ -542,71 +542,12 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
 </style>
 
 <script>
-  // 资源墙「最近更新」：页面里已经有构建时写死的最近 3 条（永远可见），
-  // 这里只是拉一次接口把它刷新成最新的（2026-10-04 改：拉不到就保持原样，绝不再整块隐藏）
-  (function () {
-    const API = "https://chat.waiwei.top/api/wall-updates";
-    const wrap = document.getElementById("wall-updates");
-    const head = document.getElementById("wall-updates-head");
-    const listEl = document.getElementById("wall-updates-list");
-    const chip = document.getElementById("wall-new-chip");
-    if (!wrap || !head || !listEl || !chip) return;
-
-    function esc(s) {
-      return String(s == null ? "" : s)
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-    }
-    function fmt(iso) {
-      const d = new Date(iso);
-      if (!iso || isNaN(d.getTime())) return "";
-      const diff = (Date.now() - d.getTime()) / 1000;
-      if (diff < 60) return "刚刚";
-      if (diff < 3600) return Math.floor(diff / 60) + "分钟前";
-      if (diff < 86400) return Math.floor(diff / 3600) + "小时前";
-      const m = (d.getMonth() + 1) + "月" + d.getDate() + "日";
-      return d.getFullYear() === new Date().getFullYear() ? m : d.getFullYear() + "年" + m;
-    }
-
-    fetch(API, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!d || !d.count || !Array.isArray(d.items) || !d.items.length) return;
-        const newest = (d.items[0] && d.items[0].time) || d.last;
-        let seen = null;
-        try { seen = localStorage.getItem("wall_seen"); } catch (e) {}
-        // 首次访问：按"这几条都算新"展示；之后：只数比上次看到的时间更新的
-        const fresh = seen ? d.items.filter((i) => i.time && i.time > seen).length : d.items.length;
-        try { if (newest) localStorage.setItem("wall_seen", newest); } catch (e) {}
-
-        // 2026-11-29 用户要求：「最近更新」前面不要转圈图标。
-        // 原来这里用 textContent = "↻ 最近更新 …" 会连 head 里的节点一起清掉并塞回 ↻ 字符，
-        // 改成只替换末尾文本节点（和新版 /mc-wall 分支同一写法）。
-        const headTail = head.lastChild;
-        if (headTail && headTail.nodeType === 3) {
-          headTail.nodeValue = "最近更新 " + fmt(newest);
-        } else {
-          head.textContent = "最近更新 " + fmt(newest);
-        }
-        // 2026-10-18：不再整体重画 innerHTML —— 那样会丢掉行首的图片图标，
-        // 也会把构建时从 /api/posts 抓到的真钩子又盖回「🔒 会员内容」。
-        // 改法：只把「不是 🔒 占位符」的文字刷进已有的 .hall-upd__tx 里。
-        const REDACTED = /^\s*🔒/;
-        const txEls = listEl.querySelectorAll(".hall-upd__tx");
-        d.items.forEach((i, idx) => {
-          const el = txEls[idx];
-          if (!el) return;
-          const txt = String((i && i.text) || "");
-          if (txt && !REDACTED.test(txt)) el.textContent = txt;
-        });
-        if (fresh > 0) {
-          chip.textContent = fresh + " 条新";
-          chip.style.display = "inline-block";
-        }
-        wrap.style.display = "block";
-      })
-      .catch(() => {});   // 接口挂了就静默保持原样
-  })();
+  // 2026-11-29 删除：这里原来轮询旧聊天室的 https://chat.waiwei.top/api/wall-updates
+  // （那个接口数据停在 2026-11-24），并把「最近更新」标题改写成 11月24日。
+  // 它与下面 /mc-wall 那段新数据源抢着写同一个 DOM 节点 —— 谁后返回谁生效，
+  // 表现为「首页有时候显示 11月24日、刷新又变 29日」，也是大量用户反馈
+  // 「最近更新一直停在 11月24号」的真正原因（不是缓存）。
+  // 数据源已统一到 /mc-wall，「N 条新」徽标的计算也一并迁到那一段。
 
   // 会员群活跃提示（2026-10-11）：卡片上显示「X 小时前有人发言」，不含任何内容
   (function () {
@@ -721,11 +662,24 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
         if (!data || !data.ok || !Array.isArray(data.posts)) return;
-        const top = data.posts
+        const all = data.posts
           .filter(function (p) { return p && typeof p.at === "number"; })
-          .sort(function (a, b) { return b.at - a.at; })
-          .slice(0, 3);
-        if (!top.length) return;
+          .sort(function (a, b) { return b.at - a.at; });
+        if (!all.length) return;
+        const top = all.slice(0, 3);
+        // 「N 条新」徽标：2026-11-29 从被删掉的旧接口分支迁过来，数据源同步换成 MiniChat。
+        // 用 localStorage 的 wall_seen_ms 记上次看到的最新时间戳（毫秒）。
+        var chip = document.getElementById("wall-new-chip");
+        if (chip) {
+          var seenMs = 0;
+          try { seenMs = Number(localStorage.getItem("wall_seen_ms")) || 0; } catch (e) {}
+          var fresh = seenMs ? all.filter(function (p) { return p.at > seenMs; }).length : all.length;
+          try { localStorage.setItem("wall_seen_ms", String(all[0].at)); } catch (e) {}
+          if (fresh > 0) {
+            chip.textContent = fresh + " 条新";
+            chip.style.display = "inline-block";
+          }
+        }
         // 只改文字，不重建 DOM —— Astro 的 scoped 样式带 [data-astro-cid-xxx] 属性选择器，
         // innerHTML 重建出来的节点没这个属性，样式全丢（2026-11-29 踩过：文字变成深灰、几乎看不见）。
         const lastNode = head.lastChild;
