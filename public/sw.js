@@ -8,7 +8,7 @@
 //     （梯队：缓存里没有的才拉；严格串行 + 间隔，随时可被点击掐断/暂停 6 秒）
 //  4. 中途点别的文章：同 2，掐断预热全力加载目标；读完继续预热剩下的
 //  5. 回到首页时：补预热新发布的文章（限流：两次预热至少间隔 60 秒）
-const CACHE = "jiaoyu-v5";
+const CACHE = "jiaoyu-v6";
 const WARM_DELAY_MS = 700;
 const WARM_START_DELAY_MS = 3000;   // 阅读开始后等多久才开跑
 const WARM_THROTTLE_MS = 60000;     // 两次预热之间最小间隔
@@ -204,7 +204,9 @@ function sleep(ms) {
 }
 
 // ---------- 导航请求：网络优先，2.5 秒拿不到再退回缓存 ----------
-const NAV_TIMEOUT_MS = 2500;
+  // 2026-11-29：2.5 秒改成 5 秒。实测手机弱网时导航请求 3~4 秒才回来，
+  // 2.5 秒一到就退回缓存 —— 表现就是「线上明明更新了，手机上永远是旧页面」。
+  const NAV_TIMEOUT_MS = 5000;
 
 async function networkFirst(request) {
   const cache = await caches.open(CACHE);
