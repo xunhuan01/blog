@@ -8,7 +8,7 @@
 //     （梯队：缓存里没有的才拉；严格串行 + 间隔，随时可被点击掐断/暂停 6 秒）
 //  4. 中途点别的文章：同 2，掐断预热全力加载目标；读完继续预热剩下的
 //  5. 回到首页时：补预热新发布的文章（限流：两次预热至少间隔 60 秒）
-const CACHE = "jiaoyu-v6";
+const CACHE = "jiaoyu-v7";
 const WARM_DELAY_MS = 700;
 const WARM_START_DELAY_MS = 3000;   // 阅读开始后等多久才开跑
 const WARM_THROTTLE_MS = 60000;     // 两次预热之间最小间隔
@@ -20,6 +20,14 @@ let lastWarmAt = 0;
 let warmTimer = null;
 
 self.addEventListener("install", (e) => {
+  // 2026-11-29：安装时**直接清空所有旧缓存**。
+  // 背景：旧版首页带了一个会自刷的 checkFresh（按 DOM 顺序比对，前端重排后永远不等），
+  // 而 networkFirst 5 秒超时会把这份带 bug 的旧 HTML 从缓存里端出来 —— 用户就陷在
+  // 「刷新→旧页→再自刷」里出不来，且 Ctrl+Shift+R 也绕不过 SW 缓存。
+  // 新 SW 一安装就把旧缓存全删，下一次导航必然拿到干净的新 HTML。
+  e.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+  );
   self.skipWaiting();
 });
 

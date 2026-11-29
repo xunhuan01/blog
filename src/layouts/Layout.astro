@@ -250,7 +250,18 @@ const rssHref = getRelativeLocaleUrl(
             if (!html) return;
             const doc = new DOMParser().parseFromString(html, "text/html");
             const remote = cardsSig(doc);
-            if (remote && remote !== local) location.reload();
+            if (remote && remote !== local) {
+              // 硬上限：一次会话里最多自动刷 1 次，之后无论判定什么结果都不再刷。
+              // 这是给「任何未预料到的判定偏差」兜底 —— 宁可这次不自动更新，
+              // 也绝不允许页面自己刷起来。
+              let n = 0;
+              try { n = Number(sessionStorage.getItem("__freshReloads") || 0); } catch (e) {}
+              if (n >= 1) return;
+              try { sessionStorage.setItem("__freshReloads", String(n + 1)); } catch (e) {}
+              location.reload();
+            } else {
+              try { sessionStorage.removeItem("__freshReloads"); } catch (e) {}
+            }
           })
           .catch(() => {});
       };
