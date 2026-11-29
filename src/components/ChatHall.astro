@@ -143,7 +143,7 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
       </div>
 
       <div>
-        <h2 class="hall-wall__title">资源墙</h2>
+        <h2 class="hall-wall__title">安排外围</h2>
         <div class="hall-wall__dsc">定期分享各城市资源</div>
 
         <!-- 更新区：构建时已写死最近 3 条（弱网也可见），页面打开后由脚本刷新 -->
@@ -249,8 +249,11 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
         rgba(20, 20, 19, 0.96) 100%
       ),
       url("/images/wall-bg.jpg");
-    background-size: cover, cover;
-    background-position: center top, center 22%;
+    /* 2026-11-29 改：九宫格图很宽（972×362），cover 在手机上会把两边裁掉，
+       只剩中间两三个人。改成宽度铺满、高度按比例 —— 整张图都看得见，
+       卡片高出的部分由下面的深色底色接住，文字正好落在深色区。 */
+    background-size: cover, 100% auto;
+    background-position: center top, center top;
     background-repeat: no-repeat;
     text-decoration: none;
     box-shadow:
