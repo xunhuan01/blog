@@ -338,7 +338,12 @@ const rssHref = getRelativeLocaleUrl(
             // 并把面板记下来，加载后回到这一档。放在这里而不是 document 捕获阶段：
             // 捕获阶段拦不住 ClientRouter，它会先 pushState 成目标地址，导致 reload 到别的页。
             const wantPanel = href === "/about/" ? "chat-panel" : href === "/purchase/" ? "purchase-panel" : "tags-panel";
-            if (curPanelId === wantPanel) {
+            // 2026-11-29 修死循环（用户实测：切到别的面板再点回聊天，页面立刻疯狂重启）：
+            // 整页重载回来后 restorePanelOnce 会「自动点一下目标 Tab」把面板还原，
+            // 而 curPanelId 现在按真实可见面板初始化 —— 新页面默认就是 chat-panel，
+            // 于是那次自动点击被判成「用户点了当前所在」→ 又一次整页重载 → 无限循环。
+            // window.__restoringPanel 只在 restorePanelOnce 自动点击期间为 true，用户真点不会带这个标记。
+            if (curPanelId === wantPanel && !window.__restoringPanel) {
               try { sessionStorage.setItem("__panelRestore", wantPanel); } catch (_) {}
               // 不能读 location.href 当目标：ClientRouter 的监听可能已经把地址 pushState
               // 成 /about/ 了，那样刷新会刷到聊天整页。这里只可能是首页外壳，直接回 "/"。
@@ -422,6 +427,16 @@ const rssHref = getRelativeLocaleUrl(
         }
 
         // 整页重载回来后，把面板还原到刚才那一档（标记一次性）
+        // 2026-11-29：所有「还原」都走这里 —— 点击期间把 __restoringPanel 置真，
+        // 让 initSPA 知道这不是用户点「当前所在」，绝不能反过来再触发一次整页重载。
+        function clickForRestore(el) {
+          if (!el) return;
+          setTimeout(function () {
+            window.__restoringPanel = true;
+            try { el.click(); } finally { window.__restoringPanel = false; }
+          }, 0);
+        }
+
         function restorePanelOnce() {
           if (!document.getElementById("chat-panel")) return; // 只在首页外壳里做
           var want = null;
@@ -430,19 +445,19 @@ const rssHref = getRelativeLocaleUrl(
           try { sessionStorage.removeItem("__panelRestore"); } catch (_) {}
           if (want === "tags-panel") {
             // 2026-11-29：首页默认落在聊天面板，所以「刷新后回到文章」不能直接 return，
-            // 得主动点一下「文章」把它切出来（此时 curPanelId 已是 chat-panel，走正常切换路径）。
-            var artLink =
+            // 得主动点一下「文章」把它切出来。
+            clickForRestore(
               document.querySelector('body > nav a[href="/"]') ||
-              document.querySelector('aside a[href="/"]');
-            if (artLink) setTimeout(function () { artLink.click(); }, 0);
+              document.querySelector('aside a[href="/"]')
+            );
             return;
           }
           var href = want === "chat-panel" ? "/about/" : want === "purchase-panel" ? "/purchase/" : null;
           if (!href) return;
-          var link =
+          clickForRestore(
             document.querySelector('aside a[href="' + href + '"]') ||
-            document.querySelector('body > nav a[href="' + href + '"]');
-          if (link) setTimeout(function () { link.click(); }, 0);
+            document.querySelector('body > nav a[href="' + href + '"]')
+          );
         }
 
         // 关键：面板切换的 initSPA 在 <script type="module"> 里（defer 执行），
