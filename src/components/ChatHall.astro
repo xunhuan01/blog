@@ -721,12 +721,23 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
           .sort(function (a, b) { return b.at - a.at; })
           .slice(0, 3);
         if (!top.length) return;
-        // 标题里的日期
-        head.innerHTML = head.innerHTML.replace(/最近更新[^<]*/, "最近更新 " + fmtLabel(top[0].at));
-        // 三行
-        list.innerHTML = top.map(function (p) {
-          return '<div class="hall-upd__row"><span class="hall-upd__e">·</span><span class="hall-upd__tx">' + esc(hook(p)) + "</span></div>";
-        }).join("");
+        // 只改文字，不重建 DOM —— Astro 的 scoped 样式带 [data-astro-cid-xxx] 属性选择器，
+        // innerHTML 重建出来的节点没这个属性，样式全丢（2026-11-29 踩过：文字变成深灰、几乎看不见）。
+        const lastNode = head.lastChild;
+        if (lastNode && lastNode.nodeType === 3) {
+          lastNode.nodeValue = " 最近更新 " + fmtLabel(top[0].at);
+        }
+        const rows = Array.prototype.slice.call(list.querySelectorAll(".hall-upd__row"));
+        rows.forEach(function (row, i) {
+          const tx = row.querySelector(".hall-upd__tx");
+          if (!tx) return;
+          if (i < top.length) {
+            tx.textContent = hook(top[i]);
+            row.style.display = "";
+          } else {
+            row.style.display = "none";
+          }
+        });
       })
       .catch(function () { /* 拉不到就保持构建时那份 */ });
   })();
