@@ -132,10 +132,8 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
 
     <!-- 资源墙：深墨主卡（素雅体系里唯一的深色锚点） -->
     <a href={HALL.wall} class="hall-wall">
+      <!-- 2026-11-29 用户要求：去掉卡片左上角的小喇叭图标，只留右上角「N 条新」徽标 -->
       <div class="hall-wall__top">
-        <span class="hall-icw">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
-        </span>
         <span class="hall-badges">
           <span id="wall-new-chip" style="display:none" class="hall-chip-new"></span>
         </span>
@@ -148,7 +146,6 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
         <!-- 更新区：构建时已写死最近 3 条（弱网也可见），页面打开后由脚本刷新 -->
         <div class="hall-upd" id="wall-updates">
           <div class="hall-upd__head" id="wall-updates-head">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><polyline points="21 4 21 9 16 9"/></svg>
             最近更新 {wallNewestLabel}
           </div>
           <div id="wall-updates-list">
@@ -170,11 +167,11 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
     <!-- 会员群 / 在线客服：两个方格并排（cell 模式下变三格，第三格放留言板） -->
     <div class:list={["hall-cells", guestbook === "cell" && "hall-cells--3"]}>
       <a href={HALL.member} class="hall-cell">
+        <!-- 2026-11-29 用户要求：去掉右上角那个「会员」小标，只留左边的图标 -->
         <div class="hall-cell__top">
           <span class="hall-icw hall-icw--sm">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l4 4 5-7 5 7 4-4v9H3V8z"/></svg>
           </span>
-          <span class="hall-chip-mem hall-chip-mem--lit">会员</span>
         </div>
         <!-- 2026-10-18：名字移到图标下面（原来靠 margin-top:auto 沉到卡片最底，与线路一/资源墙不一致） -->
         <div class="hall-cell__nm">会员群</div>
@@ -272,7 +269,8 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
   .hall-wall__top {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    /* 2026-11-29：左侧小喇叭已去掉，只剩右上角「N 条新」徽标，改成整体靠右 */
+    justify-content: flex-end;
   }
   .hall-badges {
     display: inline-flex;
@@ -581,7 +579,15 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
         const fresh = seen ? d.items.filter((i) => i.time && i.time > seen).length : d.items.length;
         try { if (newest) localStorage.setItem("wall_seen", newest); } catch (e) {}
 
-        head.textContent = "↻ 最近更新 " + fmt(newest);
+        // 2026-11-29 用户要求：「最近更新」前面不要转圈图标。
+        // 原来这里用 textContent = "↻ 最近更新 …" 会连 head 里的节点一起清掉并塞回 ↻ 字符，
+        // 改成只替换末尾文本节点（和新版 /mc-wall 分支同一写法）。
+        const headTail = head.lastChild;
+        if (headTail && headTail.nodeType === 3) {
+          headTail.nodeValue = "最近更新 " + fmt(newest);
+        } else {
+          head.textContent = "最近更新 " + fmt(newest);
+        }
         // 2026-10-18：不再整体重画 innerHTML —— 那样会丢掉行首的图片图标，
         // 也会把构建时从 /api/posts 抓到的真钩子又盖回「🔒 会员内容」。
         // 改法：只把「不是 🔒 占位符」的文字刷进已有的 .hall-upd__tx 里。

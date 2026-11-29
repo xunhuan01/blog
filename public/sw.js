@@ -41,6 +41,12 @@ self.addEventListener("fetch", (e) => {
 
   const isWarm = request.headers.get("x-warm") === "1";
 
+  // 2026-11-29：/mc-wall（资源墙「最近更新」的实时数据源）绝不进缓存，每次走真网络。
+  // 原来它落在下面的「缓存优先」分支里：页面永远拿到上一次的 JSON，新数据只在后台
+  // 写进缓存等下次 —— 表现就是首页「最近更新」停在旧日期，点进 MiniChat 看帖子却是新的。
+  // 直接 return 不接管 = 交回浏览器走正常网络请求。
+  if (url.pathname === "/mc-wall") return;
+
   // 不带 x-warm 且缓存未命中 = 用户此刻真的要内容（点文章/切页面）→
   // 立即掐掉预热在跑的请求 + 暂停 6 秒，整条线路让给他
   if (!isWarm) {

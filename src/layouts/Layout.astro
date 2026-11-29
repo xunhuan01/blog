@@ -266,7 +266,20 @@ const rssHref = getRelativeLocaleUrl(
       //       （实测：文章列表滚到 600px 时点【聊天】，scrollY 被钳到 2 → 内容整体向下猛移）
       // 成因② 手机上返回文章面板会把桌面端顶部标题栏强制 display:block（多出 40px），把内容往下顶
       const PANEL_SCROLL = {};
-      let curPanelId = "tags-panel";
+      // 2026-11-29 修（用户：点底栏「文章」没反应）：原来这里写死 "tags-panel"，
+      // 但首页默认显示的是 #chat-panel（index.astro 里 style="display:block"）。
+      // 于是第一次点「文章」时 curPanelId 假等于 wantPanel → 命中下面「点当前所在 = 整页刷新」
+      // 分支 → 刷新后 restorePanelOnce 又认为「默认就是文章」直接 return，
+      // 页面仍停在聊天面板。表现就是「点文章点不动」。
+      // 改成开局按**真实可见**的面板取值。
+      let curPanelId = (function () {
+        const order = ["chat-panel", "purchase-panel", "tags-panel"];
+        for (let i = 0; i < order.length; i++) {
+          const el = document.getElementById(order[i]);
+          if (el && getComputedStyle(el).display !== "none") return order[i];
+        }
+        return "tags-panel";
+      })();
       // 手机端首页是 App 式外壳（窗口不滚，改由 #page-shell 滚），桌面端仍是整页滚 —— 两种都要照顾
       function scrollHost() {
         const shell = document.getElementById("page-shell");
@@ -395,7 +408,15 @@ const rssHref = getRelativeLocaleUrl(
           try { want = sessionStorage.getItem("__panelRestore"); } catch (_) {}
           if (!want) return;
           try { sessionStorage.removeItem("__panelRestore"); } catch (_) {}
-          if (want === "tags-panel") return; // 默认就是文章，不用切
+          if (want === "tags-panel") {
+            // 2026-11-29：首页默认落在聊天面板，所以「刷新后回到文章」不能直接 return，
+            // 得主动点一下「文章」把它切出来（此时 curPanelId 已是 chat-panel，走正常切换路径）。
+            var artLink =
+              document.querySelector('body > nav a[href="/"]') ||
+              document.querySelector('aside a[href="/"]');
+            if (artLink) setTimeout(function () { artLink.click(); }, 0);
+            return;
+          }
           var href = want === "chat-panel" ? "/about/" : want === "purchase-panel" ? "/purchase/" : null;
           if (!href) return;
           var link =
