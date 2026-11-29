@@ -80,7 +80,7 @@ function makeExcerpt(raw) {
   <Header />
   <main id="main-content" class="app-layout">
     <!-- 分类面板 -->
-    <section id="tags-panel" class="pt-2 pb-5" style="display:block">
+    <section id="tags-panel" class="pt-2 pb-5" style="display:none">
       <div class="sm:flex sm:gap-8 mt-0">
         <div class="hidden sm:block sm:w-36 shrink-0">
           <ul class="flex flex-col gap-1" id="tag-list">
@@ -139,8 +139,8 @@ function makeExcerpt(raw) {
       </div>
     </section>
 
-    <!-- 聊天面板（大厅） -->
-    <section id="chat-panel" class="pt-6 pb-6" style="display:none">
+    <!-- 聊天面板（大厅）—— 2026-11-29 用户要求：裸域落地到聊天，所以它默认可见 -->
+    <section id="chat-panel" class="pt-6 pb-6" style="display:block">
       <ChatHall />
     </section>
 

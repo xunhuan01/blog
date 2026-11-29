@@ -79,37 +79,31 @@ function hookText(p: any) {
   return video ? t + " 🎬" : hasMedia ? t + " 📷" : t;
 }
 if (!preview) {
+  // 2026-11-29：数据源从 chat.waiwei.top（旧聊天室，停在 11-24）换成 MiniChat 的资料墙。
+  // 用户现在只在 MiniChat 上更新帖子，旧接口永远拿不到新内容。
+  // 构建时抓一次写进 HTML（弱网也能看到），页面打开后浏览器再实时刷一次（见文末脚本）。
   try {
     const ac = new AbortController();
-    const t = setTimeout(() => ac.abort(), 4000);
-    const res = await fetch("https://chat.waiwei.top/api/posts", {
+    const t = setTimeout(() => ac.abort(), 5000);
+    const res = await fetch("https://minichat.vip/api/wall?u=zhu5", {
       signal: ac.signal,
       cache: "no-store",
     });
     clearTimeout(t);
     if (res.ok) {
       const data = await res.json();
-      const arr = Array.isArray(data) ? data : data && Array.isArray(data.items) ? data.items : [];
-      if (arr.length) {
-        wallUpdates = arr.slice(0, 3).map((p: any) => ({ time: p && p.time, text: hookText(p) }));
+      const posts = data && data.ok && Array.isArray(data.posts) ? data.posts : [];
+      // 按发布时间倒序；置顶帖照常参与排序（它有自己的 at）
+      const top = posts
+        .filter((p: any) => p && typeof p.at === "number")
+        .sort((a: any, b: any) => b.at - a.at)
+        .slice(0, 3);
+      if (top.length) {
+        wallUpdates = top.map((p: any) => ({ time: new Date(p.at).toISOString(), text: hookText(p) }));
       }
     }
   } catch (e) {
-    try {
-      const ac2 = new AbortController();
-      const t2 = setTimeout(() => ac2.abort(), 4000);
-      const res2 = await fetch("https://chat.waiwei.top/api/wall-updates", {
-        signal: ac2.signal,
-        cache: "no-store",
-      });
-      clearTimeout(t2);
-      if (res2.ok) {
-        const d2 = await res2.json();
-        if (d2 && Array.isArray(d2.items) && d2.items.length) wallUpdates = d2.items.slice(0, 3);
-      }
-    } catch (e2) {
-      // 两次都抓不到 → 保持 FALLBACK_UPDATES
-    }
+    // 抓不到 → 保持 FALLBACK_UPDATES（写死的快照，总比空白强）
   }
 }
 // 会员群活跃提示的构建时文案（页面打开后由脚本按当前时刻刷新，所以永远准；
@@ -242,7 +236,22 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
     gap: 15px;
     padding: 20px;
     border-radius: 20px;
-    background: #1c1c1b;
+    /* 2026-11-29：换成用户给的九宫格图当背景。
+       图是亮色的，白字压不住 → 叠一层自上而下的深色渐变，上半图看得清、下半文字清清楚楚。
+       想换风格只改这一处（B 版见 wall-bg-compare.html）。 */
+    background-color: #1c1c1b;
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(20, 20, 19, 0.12) 0%,
+        rgba(20, 20, 19, 0.55) 42%,
+        rgba(20, 20, 19, 0.88) 72%,
+        rgba(20, 20, 19, 0.96) 100%
+      ),
+      url("/images/wall-bg.jpg");
+    background-size: cover, cover;
+    background-position: center top, center 22%;
+    background-repeat: no-repeat;
     text-decoration: none;
     box-shadow:
       0 2px 6px rgba(25, 25, 25, 0.1),
@@ -661,5 +670,55 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
     window.addEventListener("appinstalled", () => {
       wrap.style.display = "none";
     });
+  })();
+</script>
+
+
+<script>
+  // 2026-11-29：首页/聊天页那块「最近更新」原来只在构建时抓一次，发的帖子要等下次发版才出现。
+  // 现在打开页面就从同源反代 /mc-wall 拉一次（香港 nginx → minichat.vip/api/wall?u=zhu5），
+  // 拉不到就保留构建时写进 HTML 的那三条。
+  (function () {
+    const list = document.getElementById("wall-updates-list");
+    const head = document.getElementById("wall-updates-head");
+    if (!list || !head) return;
+
+    function fmtLabel(ms) {
+      const d = new Date(ms + 8 * 3600 * 1000);
+      return d.getUTCMonth() + 1 + "月" + d.getUTCDate() + "日";
+    }
+    function esc(v) {
+      return String(v).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    }
+    function hook(p) {
+      const raw = String((p && p.text) || "");
+      const media = Array.isArray(p && p.media) ? p.media : [];
+      const hasVideo = media.some(function (m) { return m && m.type === "video"; });
+      const hasImg = media.some(function (m) { return m && m.type === "image"; });
+      const t = raw.split("\n").map(function (x) { return x.replace(/\s+/g, " ").trim(); })
+        .filter(Boolean).slice(0, 2).join(" ");
+      if (!t) return "会员专享";
+      return hasVideo ? t + " 🎬" : (hasImg || media.length) ? t + " 📷" : t;
+    }
+
+    fetch("/mc-wall?u=zhu5", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || !data.ok || !Array.isArray(data.posts)) return;
+        const top = data.posts
+          .filter(function (p) { return p && typeof p.at === "number"; })
+          .sort(function (a, b) { return b.at - a.at; })
+          .slice(0, 3);
+        if (!top.length) return;
+        // 标题里的日期
+        head.innerHTML = head.innerHTML.replace(/最近更新[^<]*/, "最近更新 " + fmtLabel(top[0].at));
+        // 三行
+        list.innerHTML = top.map(function (p) {
+          return '<div class="hall-upd__row"><span class="hall-upd__e">·</span><span class="hall-upd__tx">' + esc(hook(p)) + "</span></div>";
+        }).join("");
+      })
+      .catch(function () { /* 拉不到就保持构建时那份 */ });
   })();
 </script>
