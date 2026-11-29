@@ -225,22 +225,31 @@ const rssHref = getRelativeLocaleUrl(
       // 2026-11-09：桌面 PWA 常驻窗口时，切回前台也要能看到新文章。
       // 只在本页有文章卡片时，比对线上首页与当前 DOM 的文章链接；不一致就整页刷新。
       // 刷新后两边一致，不会来回循环。
-      const cardsSig = () =>
-        Array.from(document.querySelectorAll('.article-item a[href^="/posts/"]'))
+      // 2026-11-29 修（用户：打开网站每分每秒都在刷新）：
+      // 原来这里按 DOM 的**顺序**拼签名，但 index.astro 的前端脚本会把「皮条往事」系列
+      // 重排到最前 —— 于是 local（重排后）与 remote（刚拿到的 HTML 原始顺序）永远不相等，
+      // 每次切回前台都判定「有更新」→ location.reload()，刷新后 DOM 又重排 → 再判不等 → 死循环。
+      // 实测：本地 27 条 / 远端 27 条，集合完全相同，只有顺序不同。
+      // 改成**排序后**比较（只关心有没有增删，不关心顺序），并加冷却防止连环刷新。
+      const cardsSig = (root) =>
+        Array.from(root.querySelectorAll('.article-item a[href^="/posts/"]'))
           .map((a) => a.getAttribute("href"))
+          .sort()
           .join("|");
 
+      let lastFreshAt = 0;
       const checkFresh = () => {
-        const local = cardsSig();
+        const now = Date.now();
+        if (now - lastFreshAt < 30000) return; // 30 秒冷却：一次可见期最多查一次
+        lastFreshAt = now;
+        const local = cardsSig(document);
         if (!local) return;
-        fetch("/?fresh=" + Date.now(), { cache: "no-store" })
+        fetch("/?fresh=" + now, { cache: "no-store" })
           .then((r) => (r.ok ? r.text() : ""))
           .then((html) => {
             if (!html) return;
             const doc = new DOMParser().parseFromString(html, "text/html");
-            const remote = Array.from(doc.querySelectorAll('.article-item a[href^="/posts/"]'))
-              .map((a) => a.getAttribute("href"))
-              .join("|");
+            const remote = cardsSig(doc);
             if (remote && remote !== local) location.reload();
           })
           .catch(() => {});
