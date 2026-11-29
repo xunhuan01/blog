@@ -243,10 +243,11 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
     background-image:
       linear-gradient(
         180deg,
-        rgba(20, 20, 19, 0.12) 0%,
-        rgba(20, 20, 19, 0.55) 42%,
-        rgba(20, 20, 19, 0.88) 72%,
-        rgba(20, 20, 19, 0.96) 100%
+        rgba(16, 16, 15, 0.18) 0%,
+        rgba(16, 16, 15, 0.55) 22%,
+        rgba(16, 16, 15, 0.93) 38%,
+        rgba(16, 16, 15, 0.98) 52%,
+        rgba(16, 16, 15, 1) 100%
       ),
       url("/images/wall-bg.jpg");
     /* 2026-11-29 改：九宫格图很宽（972×362），cover 在手机上会把两边裁掉，
@@ -347,7 +348,12 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
     margin-top: 15px;
     padding: 12px 13px;
     border-radius: 14px;
-    background: rgba(255, 255, 255, 0.07);
+    /* 2026-11-29：这块直接压在照片上，7% 白底等于没有 —— 换成实深底 + 背景模糊，
+       否则正文是灰白色、下面透出人脸，根本读不出来。 */
+    background: rgba(12, 12, 11, 0.72);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
   }
   .hall-upd__head {
     display: flex;
