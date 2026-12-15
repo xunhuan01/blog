@@ -2,7 +2,7 @@ import { defineAstroPaperConfig } from "./src/types/config";
 
 export default defineAstroPaperConfig({
   site: {
-    url: "https://waiwei.top",
+    url: "https://jiaoyu01.top",
     title: "焦羽.blog",
     description: "焦羽",
     author: "焦羽",
