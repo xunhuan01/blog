@@ -12,12 +12,12 @@ const { guestbook = "none", preview = false } = Astro.props as Props;
 const HALL = {
   // 2026-11-25 用户定：资料墙整体搬进 MiniChat 主页（内容 + 会员锁都在那边），
   // 资源墙这张卡直接指过去；老墙 https://chat.waiwei.top/posts 保留但不再作为入口。
-  wall: "https://minichat.vip/u/zhu5",
+  wall: "https://chat.jiaoyu01.top/u/zhu5",
   member: "https://chat.waiwei.top/member",
   // 2026-11-25 用户定：客服只留 MiniChat 一个入口。
   // 原「线路一 = 上海阿里云 IP 直连 9443」已下线（同一张卡里两个入口，访客分不清该进哪个）。
   // 要恢复到旧线路：把 kf 换回 "https://139.224.1.54:9443/"
-  kf: "https://minichat.vip/zhu5",
+  kf: "https://chat.jiaoyu01.top/zhu5",
 };
 
 // 资源墙「最近更新」：构建时先抓一次接口，把最近 3 条直接写进 HTML（2026-10-04 用户要求：
@@ -85,7 +85,7 @@ if (!preview) {
   try {
     const ac = new AbortController();
     const t = setTimeout(() => ac.abort(), 5000);
-    const res = await fetch("https://minichat.vip/api/wall?u=zhu5", {
+    const res = await fetch("https://chat.jiaoyu01.top/api/wall?u=zhu5", {
       signal: ac.signal,
       cache: "no-store",
     });
@@ -631,7 +631,7 @@ const wallNewestLabel = fmtBeijing(wallUpdates[0] && wallUpdates[0].time);
 
 <script>
   // 2026-11-29：首页/聊天页那块「最近更新」原来只在构建时抓一次，发的帖子要等下次发版才出现。
-  // 现在打开页面就从同源反代 /mc-wall 拉一次（香港 nginx → minichat.vip/api/wall?u=zhu5），
+  // 现在打开页面就从同源反代 /mc-wall 拉一次（香港 nginx → 127.0.0.1:8091/api/wall?u=zhu5），
   // 拉不到就保留构建时写进 HTML 的那三条。
   (function () {
     const list = document.getElementById("wall-updates-list");
